@@ -1,0 +1,9 @@
+{
+  "appId": "com.wifihunter.app",
+  "appName": "WiFi Hunter",
+  "webDir": "dist",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https"
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "WiFi Hunter",
+  "description": "Smart Wi-Fi discovery, authorized credential vault, automated network connection, and Android Kotlin management console.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

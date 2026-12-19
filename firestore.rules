@@ -1,0 +1,324 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Pillar 0: Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Reusable Hardened Security Primitives
+    // =========================================================================
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidBssid(bssid) {
+      return bssid is string && bssid.size() == 17 && bssid.matches('^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$');
+    }
+
+    function isValidSecurityType(sec) {
+      return sec is string && sec in ['WPA3-SAE', 'WPA2-PSK', 'WPA2-Enterprise', 'OWE', 'Open'];
+    }
+
+    function isValidBand(band) {
+      return band is string && band in ['2.4 GHz', '5 GHz', '6 GHz'];
+    }
+
+    function isValidEventType(ev) {
+      return ev is string && ev in ['CONNECTED', 'DISCONNECTED', 'AUTO_CONNECTED', 'DETECTED', 'AUTH_FAILED'];
+    }
+
+    function isValidTrigger(tr) {
+      return tr is string && tr in ['MANUAL', 'AUTO_ENGINE', 'SYSTEM'];
+    }
+
+    function isValidEncryptionMode(mode) {
+      return mode is string && mode in ['ANDROID_KEYSTORE_AES256', 'WEB_CRYPTO_AES_GCM'];
+    }
+
+    function userRootExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    // =========================================================================
+    // Validation Blueprints (Anti-Update-Gap)
+    // =========================================================================
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'deviceModel', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'deviceModel', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.uid == userId
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.deviceModel is string && data.deviceModel.size() >= 1 && data.deviceModel.size() <= 80
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSavedNetwork(data, userId, networkId) {
+      return data.keys().hasAll([
+          'id', 'userId', 'ssid', 'bssid', 'securityType', 'frequencyMhz',
+          'band', 'channel', 'autoConnect', 'priority', 'credentialKeyRef',
+          'authorizationConfirmed', 'notes', 'lastConnectedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'ssid', 'bssid', 'securityType', 'frequencyMhz',
+          'band', 'channel', 'autoConnect', 'priority', 'credentialKeyRef',
+          'authorizationConfirmed', 'notes', 'lastConnectedAt', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == networkId
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && data.userId == userId
+        && data.ssid is string && data.ssid.size() >= 1 && data.ssid.size() <= 64
+        && isValidBssid(data.bssid)
+        && isValidSecurityType(data.securityType)
+        && data.frequencyMhz is number && data.frequencyMhz >= 2400 && data.frequencyMhz <= 7125
+        && isValidBand(data.band)
+        && data.channel is number && data.channel >= 1 && data.channel <= 233
+        && data.autoConnect is bool
+        && data.priority is number && data.priority >= 1 && data.priority <= 100
+        && data.credentialKeyRef is string && data.credentialKeyRef.size() >= 4 && data.credentialKeyRef.size() <= 128 && data.credentialKeyRef.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.authorizationConfirmed is bool && data.authorizationConfirmed == true
+        && data.notes is string && data.notes.size() <= 300
+        && data.lastConnectedAt is string && data.lastConnectedAt.size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidConnectionEvent(data, userId, eventId) {
+      return data.keys().hasAll([
+          'id', 'userId', 'ssid', 'bssid', 'eventType', 'rssiDbm',
+          'frequencyMhz', 'securityType', 'trigger', 'durationSec', 'details', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'ssid', 'bssid', 'eventType', 'rssiDbm',
+          'frequencyMhz', 'securityType', 'trigger', 'durationSec', 'details', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && data.id == eventId
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && data.userId == userId
+        && data.ssid is string && data.ssid.size() >= 1 && data.ssid.size() <= 64
+        && isValidBssid(data.bssid)
+        && isValidEventType(data.eventType)
+        && data.rssiDbm is number && data.rssiDbm >= -110 && data.rssiDbm <= 0
+        && data.frequencyMhz is number && data.frequencyMhz >= 2400 && data.frequencyMhz <= 7125
+        && isValidSecurityType(data.securityType)
+        && isValidTrigger(data.trigger)
+        && data.durationSec is number && data.durationSec >= 0 && data.durationSec <= 864000
+        && data.details is string && data.details.size() <= 240
+        && data.createdAt is timestamp;
+    }
+
+    function isValidUserPreferences(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'autoMonitorEnabled', 'autoConnectEnabled', 'minSignalThresholdDbm',
+          'scanIntervalSec', 'prefer5Ghz', 'avoidOpenNetworks', 'logAvailabilityEvents',
+          'notifyOnAutoConnect', 'batterySaverRespect', 'locationPermissionGranted',
+          'nearbyDevicesPermissionGranted', 'backgroundMonitoringTransparent',
+          'credentialEncryptionMode', 'cloudSyncEnabled', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'autoMonitorEnabled', 'autoConnectEnabled', 'minSignalThresholdDbm',
+          'scanIntervalSec', 'prefer5Ghz', 'avoidOpenNetworks', 'logAvailabilityEvents',
+          'notifyOnAutoConnect', 'batterySaverRespect', 'locationPermissionGranted',
+          'nearbyDevicesPermissionGranted', 'backgroundMonitoringTransparent',
+          'credentialEncryptionMode', 'cloudSyncEnabled', 'updatedAt'
+        ])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && data.userId == userId
+        && data.autoMonitorEnabled is bool
+        && data.autoConnectEnabled is bool
+        && data.minSignalThresholdDbm is number && data.minSignalThresholdDbm >= -95 && data.minSignalThresholdDbm <= -40
+        && data.scanIntervalSec is number && data.scanIntervalSec >= 10 && data.scanIntervalSec <= 300
+        && data.prefer5Ghz is bool
+        && data.avoidOpenNetworks is bool
+        && data.logAvailabilityEvents is bool
+        && data.notifyOnAutoConnect is bool
+        && data.batterySaverRespect is bool
+        && data.locationPermissionGranted is bool
+        && data.nearbyDevicesPermissionGranted is bool
+        && data.backgroundMonitoringTransparent is bool
+        && isValidEncryptionMode(data.credentialEncryptionMode)
+        && data.cloudSyncEnabled is bool
+        && data.updatedAt is timestamp;
+    }
+
+    // =========================================================================
+    // Collection Match Blocks (Exhaustive Coverage)
+    // =========================================================================
+
+    // 1. User Profile Root (PII Isolated to Owner Only)
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'deviceModel', 'updatedAt'])
+        );
+
+      allow delete: if false;
+
+      // 2. Authorized Saved Networks Subcollection (Master Gate)
+      match /savedNetworks/{networkId} {
+        allow get: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(networkId)
+          && userRootExists(userId)
+          && existing().userId == request.auth.uid;
+
+        allow list: if isOwner(userId)
+          && isValidId(userId)
+          && userRootExists(userId)
+          && resource.data.userId == request.auth.uid;
+
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(networkId)
+          && isValidSavedNetwork(incoming(), userId, networkId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userRootExists(userId);
+
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(networkId)
+          && isValidSavedNetwork(incoming(), userId, networkId)
+          && incoming().id == existing().id
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && userRootExists(userId)
+          && (
+            // Action: Toggle auto-connect or adjust priority
+            incoming().diff(existing()).affectedKeys().hasOnly(['autoConnect', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['priority', 'updatedAt']) ||
+            // Action: Update notes or rotate local credential reference
+            incoming().diff(existing()).affectedKeys().hasOnly(['notes', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['credentialKeyRef', 'securityType', 'updatedAt']) ||
+            // Action: Record latest connection telemetry
+            incoming().diff(existing()).affectedKeys().hasOnly(['lastConnectedAt', 'frequencyMhz', 'band', 'channel', 'updatedAt']) ||
+            // Action: Full authorized configuration edit
+            incoming().diff(existing()).affectedKeys().hasOnly(['ssid', 'securityType', 'autoConnect', 'priority', 'notes', 'credentialKeyRef', 'updatedAt'])
+          );
+
+        allow delete: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(networkId)
+          && userRootExists(userId)
+          && existing().userId == request.auth.uid;
+      }
+
+      // 3. Connection & Availability Audit Log (Append-Only, Master Gate)
+      match /connectionEvents/{eventId} {
+        allow get: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(eventId)
+          && userRootExists(userId)
+          && existing().userId == request.auth.uid;
+
+        allow list: if isOwner(userId)
+          && isValidId(userId)
+          && userRootExists(userId)
+          && resource.data.userId == request.auth.uid;
+
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(eventId)
+          && isValidConnectionEvent(incoming(), userId, eventId)
+          && incoming().createdAt == request.time
+          && userRootExists(userId);
+
+        // Audit logs are immutable once recorded
+        allow update: if false;
+
+        allow delete: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(eventId)
+          && userRootExists(userId)
+          && existing().userId == request.auth.uid;
+      }
+
+      // 4. Smart Automation & App Preferences (Master Gate)
+      match /preferences/{prefId} {
+        allow get: if isOwner(userId)
+          && isValidId(userId)
+          && prefId == 'main'
+          && userRootExists(userId)
+          && existing().userId == request.auth.uid;
+
+        allow list: if false;
+
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && prefId == 'main'
+          && isValidUserPreferences(incoming(), userId)
+          && incoming().updatedAt == request.time
+          && userRootExists(userId);
+
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && prefId == 'main'
+          && isValidUserPreferences(incoming(), userId)
+          && incoming().userId == existing().userId
+          && incoming().updatedAt == request.time
+          && userRootExists(userId)
+          && (
+            // Action: Update automation rules or permission preferences
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'autoMonitorEnabled', 'autoConnectEnabled', 'minSignalThresholdDbm',
+              'scanIntervalSec', 'prefer5Ghz', 'avoidOpenNetworks', 'logAvailabilityEvents',
+              'notifyOnAutoConnect', 'batterySaverRespect', 'locationPermissionGranted',
+              'nearbyDevicesPermissionGranted', 'backgroundMonitoringTransparent',
+              'credentialEncryptionMode', 'cloudSyncEnabled', 'updatedAt'
+            ])
+          );
+
+        allow delete: if false;
+      }
+    }
+  }
+}

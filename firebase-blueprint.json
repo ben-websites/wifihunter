@@ -1,0 +1,304 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile document acting as the owner root for WiFi Hunter cloud sync.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "deviceModel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "deviceModel", "createdAt", "updatedAt"]
+    },
+    "SavedNetwork": {
+      "title": "SavedNetwork",
+      "description": "Authorized Wi-Fi network profile synced to Firestore. Plaintext passphrases are never stored in Firestore; only an opaque local keystore reference is recorded.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ssid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "bssid": {
+          "type": "string",
+          "minLength": 17,
+          "maxLength": 17,
+          "pattern": "^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$"
+        },
+        "securityType": {
+          "type": "string",
+          "enum": ["WPA3-SAE", "WPA2-PSK", "WPA2-Enterprise", "OWE", "Open"]
+        },
+        "frequencyMhz": {
+          "type": "number"
+        },
+        "band": {
+          "type": "string",
+          "enum": ["2.4 GHz", "5 GHz", "6 GHz"]
+        },
+        "channel": {
+          "type": "number"
+        },
+        "autoConnect": {
+          "type": "boolean"
+        },
+        "priority": {
+          "type": "number"
+        },
+        "credentialKeyRef": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorizationConfirmed": {
+          "type": "boolean"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "lastConnectedAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "ssid",
+        "bssid",
+        "securityType",
+        "frequencyMhz",
+        "band",
+        "channel",
+        "autoConnect",
+        "priority",
+        "credentialKeyRef",
+        "authorizationConfirmed",
+        "notes",
+        "lastConnectedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ConnectionEvent": {
+      "title": "ConnectionEvent",
+      "description": "Immutable audit record of Wi-Fi connection, disconnection, auto-connect, or availability detection events.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ssid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "bssid": {
+          "type": "string",
+          "minLength": 17,
+          "maxLength": 17,
+          "pattern": "^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$"
+        },
+        "eventType": {
+          "type": "string",
+          "enum": ["CONNECTED", "DISCONNECTED", "AUTO_CONNECTED", "DETECTED", "AUTH_FAILED"]
+        },
+        "rssiDbm": {
+          "type": "number"
+        },
+        "frequencyMhz": {
+          "type": "number"
+        },
+        "securityType": {
+          "type": "string",
+          "enum": ["WPA3-SAE", "WPA2-PSK", "WPA2-Enterprise", "OWE", "Open"]
+        },
+        "trigger": {
+          "type": "string",
+          "enum": ["MANUAL", "AUTO_ENGINE", "SYSTEM"]
+        },
+        "durationSec": {
+          "type": "number"
+        },
+        "details": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "ssid",
+        "bssid",
+        "eventType",
+        "rssiDbm",
+        "frequencyMhz",
+        "securityType",
+        "trigger",
+        "durationSec",
+        "details",
+        "createdAt"
+      ]
+    },
+    "UserPreferences": {
+      "title": "UserPreferences",
+      "description": "User-controlled Wi-Fi smart automation rules and Android permission transparency settings.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "autoMonitorEnabled": {
+          "type": "boolean"
+        },
+        "autoConnectEnabled": {
+          "type": "boolean"
+        },
+        "minSignalThresholdDbm": {
+          "type": "number"
+        },
+        "scanIntervalSec": {
+          "type": "number"
+        },
+        "prefer5Ghz": {
+          "type": "boolean"
+        },
+        "avoidOpenNetworks": {
+          "type": "boolean"
+        },
+        "logAvailabilityEvents": {
+          "type": "boolean"
+        },
+        "notifyOnAutoConnect": {
+          "type": "boolean"
+        },
+        "batterySaverRespect": {
+          "type": "boolean"
+        },
+        "locationPermissionGranted": {
+          "type": "boolean"
+        },
+        "nearbyDevicesPermissionGranted": {
+          "type": "boolean"
+        },
+        "backgroundMonitoringTransparent": {
+          "type": "boolean"
+        },
+        "credentialEncryptionMode": {
+          "type": "string",
+          "enum": ["ANDROID_KEYSTORE_AES256", "WEB_CRYPTO_AES_GCM"]
+        },
+        "cloudSyncEnabled": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "autoMonitorEnabled",
+        "autoConnectEnabled",
+        "minSignalThresholdDbm",
+        "scanIntervalSec",
+        "prefer5Ghz",
+        "avoidOpenNetworks",
+        "logAvailabilityEvents",
+        "notifyOnAutoConnect",
+        "batterySaverRespect",
+        "locationPermissionGranted",
+        "nearbyDevicesPermissionGranted",
+        "backgroundMonitoringTransparent",
+        "credentialEncryptionMode",
+        "cloudSyncEnabled",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private authenticated user profile root document."
+    },
+    "/users/{userId}/savedNetworks/{networkId}": {
+      "schema": { "$ref": "#/entities/SavedNetwork" },
+      "description": "Authorized saved Wi-Fi network configurations belonging to userId."
+    },
+    "/users/{userId}/connectionEvents/{eventId}": {
+      "schema": { "$ref": "#/entities/ConnectionEvent" },
+      "description": "Append-only Wi-Fi connection and availability audit trail belonging to userId."
+    },
+    "/users/{userId}/preferences/{prefId}": {
+      "schema": { "$ref": "#/entities/UserPreferences" },
+      "description": "Smart automation and application configuration document for userId."
+    }
+  }
+}
