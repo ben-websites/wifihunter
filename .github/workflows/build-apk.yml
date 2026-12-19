@@ -25,8 +25,22 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Configure pre-installed Android SDK
+        shell: bash
+        run: |
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
+          SDKMANAGER="$(find "$SDK_DIR/cmdline-tools" -name sdkmanager -type f 2>/dev/null | sort -V | tail -n 1)"
+          if [ -n "$SDKMANAGER" ]; then
+            echo "Using sdkmanager at $SDKMANAGER"
+            set +o pipefail
+            yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+            set -o pipefail
+            "$SDKMANAGER" "platforms;android-34" "build-tools;34.0.0" "platform-tools"
+          else
+            echo "sdkmanager not found, relying on pre-installed SDK packages at $SDK_DIR"
+          fi
 
       - name: Install web dependencies
         run: npm install --legacy-peer-deps
@@ -40,6 +54,7 @@ jobs:
           if [ ! -d "android" ]; then
             npx cap add android
           fi
+          printf "sdk.dir=%s\n" "$ANDROID_HOME" > android/local.properties
           npx cap sync android
 
       - name: Make Gradle wrapper executable
